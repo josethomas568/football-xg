@@ -2,7 +2,7 @@ import json
 
 import pandas as pd
 
-from src.shots import build_shots_table, shots_from_events, summarize
+from src.shots import build_shots_table, sanity_checks, shots_from_events, summarize, to_markdown
 
 MATCH = {
     "match_id": 1,
@@ -153,3 +153,35 @@ def test_summarize():
     comp = out.drop("ALL")
     for c in ["shots", "goals", "penalties", "shootout", "no_freeze_frame"]:
         assert comp[c].sum() == allrow[c]
+
+
+def _df():
+    return pd.DataFrame({
+        "shot_id": ["a", "b", "c", "d", "e", "e"],
+        "competition": ["A", "A", "A", "B", "B", "B"],
+        "is_goal": [True, False, False, True, False, False],
+        "is_penalty": [False, True, False, False, False, False],
+        "is_shootout": [False, False, False, False, True, False],
+        "freeze_frame": ["[]", None, "[]", "[]", "[]", "[]"],
+        "sb_xg": [0.1, None, 0.2, 0.3, 0.4, 0.4],
+    })
+
+
+def test_sanity_checks():
+    s = sanity_checks(_df())
+    # non-penalty, non-shootout rows: a, c, d, e(dup) -> 4 rows, 2 goals
+    assert s["np_shots"] == 4
+    assert s["np_goal_rate"] == 0.5
+    assert s["duplicate_shot_ids"] == 1
+    assert s["sb_xg_nulls"] == 1
+
+
+def test_to_markdown_fixed_precision():
+    t = summarize(_df().drop_duplicates("shot_id"))
+    md = to_markdown(t).splitlines()
+    assert md[0].startswith("| competition | shots |")
+    assert md[1].startswith("|---|") and set(md[1]) == {"|", "-"}
+    all_row = md[-1]
+    assert all_row.startswith("| ALL | 5 | 2 | 0.400 | 1 | 1 | 1 | 20.0 |")
+    t.loc["A", "goal_rate"] = 0.5
+    assert "| 0.500 |" in to_markdown(t)

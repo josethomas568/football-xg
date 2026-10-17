@@ -95,11 +95,11 @@ def _summ(g: pd.DataFrame) -> dict:
     return {
         "shots": n,
         "goals": goals,
-        "goal_rate": round(goals / n, 3) if n else 0.0,
+        "goal_rate": float(round(goals / n, 3)) if n else 0.0,
         "penalties": int(g["is_penalty"].sum()),
         "shootout": int(g["is_shootout"].sum()),
         "no_freeze_frame": nff,
-        "no_ff_pct": round(100 * nff / n, 1) if n else 0.0,
+        "no_ff_pct": float(round(100 * nff / n, 1)) if n else 0.0,
     }
 
 
@@ -114,12 +114,38 @@ def summarize(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def sanity_checks(df: pd.DataFrame) -> dict:
+    """Headline numbers used to sanity-check the table."""
+    np_ = df[~df["is_penalty"] & ~df["is_shootout"]]
+    return {
+        "np_shots": len(np_),
+        "np_goal_rate": float(round(np_["is_goal"].mean(), 4)) if len(np_) else 0.0,
+        "duplicate_shot_ids": int(df["shot_id"].duplicated().sum()),
+        "sb_xg_nulls": int(df["sb_xg"].isna().sum()),
+    }
+
+
+def to_markdown(summary: pd.DataFrame) -> str:
+    """Render the summary as a markdown table (goal_rate 3 dp, no_ff_pct 1 dp)."""
+    fmt = {"goal_rate": "{:.3f}", "no_ff_pct": "{:.1f}"}
+    cols = [summary.index.name or "competition", *summary.columns]
+    lines = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
+    for i, name in enumerate(summary.index):  # not iterrows: it upcasts ints to float
+        cells = [str(name)] + [fmt.get(c, "{}").format(summary[c].iloc[i]) for c in summary.columns]
+        lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
 def main() -> None:
     df = build_shots_table()
     SHOTS_PATH.parent.mkdir(parents=True, exist_ok=True)
     df.to_parquet(SHOTS_PATH, index=False)
     print(f"wrote {len(df)} shots to {SHOTS_PATH}")
-    print(summarize(df).to_string())
+    print()
+    print(to_markdown(summarize(df)))
+    print()
+    for k, v in sanity_checks(df).items():
+        print(f"{k}: {v}")
 
 
 if __name__ == "__main__":
