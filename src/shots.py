@@ -122,6 +122,7 @@ def sanity_checks(df: pd.DataFrame) -> dict:
         "np_goal_rate": float(round(np_["is_goal"].mean(), 4)) if len(np_) else 0.0,
         "duplicate_shot_ids": int(df["shot_id"].duplicated().sum()),
         "sb_xg_nulls": int(df["sb_xg"].isna().sum()),
+        "no_ff_non_penalty": int(np_["freeze_frame"].isna().sum()),
     }
 
 

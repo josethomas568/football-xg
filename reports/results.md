@@ -9,7 +9,7 @@
 
 ### Summary by competition
 
-All numbers in this entry are printed by `python -m src.shots` (table and sanity checks) and `python -m src.load` (match counts).
+The summary table and the sanity-check numbers are printed by `python -m src.shots`; the match counts by `python -m src.load`. Hand-written (not script output): the pull date, the latest `match_updated` value, the failed-match id and its error, and the free-RAM figure.
 
 Counts include all shots; penalty and shoot-out columns show how many are included. `goals` includes penalty and shoot-out goals.
 
@@ -46,12 +46,13 @@ Counts include all shots; penalty and shoot-out columns show how many are includ
 - Non-penalty, non-shoot-out shots: 99715; goal rate 0.1026 (expected band 0.09-0.13).
 - Duplicate `shot_id`: 0.
 - `sb_xg` nulls: 0.
-- Freeze-frame coverage: 98.7% of shots have a freeze frame (1301 missing, 1.3%). Missing share is higher in tournaments (2.8-5.4%) than in leagues (about 1%).
+- Freeze-frame coverage: 98.7% of all shots have a freeze frame (1301 missing, 1.3%). Non-penalty, non-shoot-out shots missing a freeze frame (`no_ff_non_penalty`): 0 of 99715, so non-penalty coverage is 100%. Every gap is a penalty or shoot-out shot; the higher `no_ff_pct` in tournaments (2.8-5.4%) only reflects their larger share of penalties and shoot-outs.
 
 ### Notes
 
 - 3960 matches, more than the ~3,500 expected; the open-data repo has grown.
 - Shoot-out shots (period 5): 363, kept in the table and flagged `is_shootout`; they must be excluded from modelling along with penalties.
+- The 3960 files cached before the atomic-write change were re-serialised by `json.dump` (same content, not byte-identical to upstream); files fetched from now on are written byte-identical.
 - No model metrics yet.
 
 Data: StatsBomb open data (https://github.com/hudl/open-data).

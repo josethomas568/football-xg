@@ -14,9 +14,9 @@ RAW_DIR = Path("data/raw")
 log = logging.getLogger(__name__)
 
 
-def fetch_json(url: str) -> Any:
+def fetch_bytes(url: str) -> bytes:
     with urllib.request.urlopen(url, timeout=60) as resp:
-        return json.loads(resp.read())
+        return resp.read()
 
 
 def cache_json(rel_path: str, raw_dir: Path = RAW_DIR, base_url: str = BASE_URL) -> Any:
@@ -24,15 +24,16 @@ def cache_json(rel_path: str, raw_dir: Path = RAW_DIR, base_url: str = BASE_URL)
     if target.exists():
         with open(target) as f:
             return json.load(f)
-    data = fetch_json(f"{base_url}/{rel_path}")
+    payload = fetch_bytes(f"{base_url}/{rel_path}")
+    data = json.loads(payload)  # validate before anything touches disk
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp_name = None
     try:
         with tempfile.NamedTemporaryFile(
-            "w", dir=target.parent, delete=False, suffix=".tmp"
+            "wb", dir=target.parent, delete=False, suffix=".tmp"
         ) as tmp:
             tmp_name = tmp.name
-            json.dump(data, tmp)
+            tmp.write(payload)  # upstream bytes as-is: raw stays untouched
         os.replace(tmp_name, target)
         tmp_name = None
     finally:
@@ -59,6 +60,8 @@ def download_all(
         match_ids.update(m["match_id"] for m in matches)
 
     def one(mid: int) -> tuple[int, bool]:
+        if (raw_dir / f"events/{mid}.json").exists():
+            return mid, True  # cached: don't re-parse GBs of JSON just to discard it
         try:
             cache_json(f"events/{mid}.json", raw_dir, base_url)  # result discarded
             return mid, True

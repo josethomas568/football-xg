@@ -174,6 +174,14 @@ def test_sanity_checks():
     assert s["np_goal_rate"] == 0.5
     assert s["duplicate_shot_ids"] == 1
     assert s["sb_xg_nulls"] == 1
+    assert s["no_ff_non_penalty"] == 0  # the only missing freeze frame is the penalty
+
+
+def test_sanity_no_ff_non_penalty_counts_open_play_gaps():
+    df = _df()
+    df.loc[2, "freeze_frame"] = None  # row c: open-play shot, no freeze frame
+    df.loc[4, "freeze_frame"] = None  # row e (shoot-out): excluded like penalties
+    assert sanity_checks(df)["no_ff_non_penalty"] == 1
 
 
 def test_to_markdown_fixed_precision():
