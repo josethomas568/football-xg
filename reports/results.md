@@ -4,7 +4,7 @@
 
 - Date: 2026-10-16
 - Source: `https://raw.githubusercontent.com/hudl/open-data/master/data` (pulled 2026-10-16; latest `match_updated` in competitions.json: 2026-05-26T13:35:19)
-- Matches cached: 3960 of 3961; failed: 1 (events 3912553, `IncompleteRead`; a rerun was blocked by the joblock free-RAM guard (about 3.5 GB free, below the 4 GB floor), so the retry is pending and is absent from shots.parquet)
+- Matches cached: 3960 of 3961; failed: 1 (events 3912553, `IncompleteRead`; a rerun was blocked by the joblock free-RAM guard (about 3.5 GB free, below the 4 GB floor), match 3912553 is permanently excluded by decision (2026-10-16); the dataset is final at 3960 of 3961 matches and shots.parquet excludes it)
 - Total shots: 101194 across 3960 matches (includes penalties and shoot-outs)
 
 ### Summary by competition
