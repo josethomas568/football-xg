@@ -67,3 +67,67 @@ def reliability(y, p, n_bins: int = 10) -> pd.DataFrame:
     return pd.DataFrame(
         {"mean_pred": g["p"].mean(), "obs_rate": g["y"].mean(), "n": g.size()}
     ).reset_index()
+
+
+FIG_PATH = Path("reports/figures/phase2_reliability.png")
+_COLS = [("log_loss", 4), ("brier", 4), ("auc", 3), ("mean_pred", 3), ("goal_rate", 3)]
+
+
+def results_table(rows: dict[str, dict]) -> str:
+    """Markdown metrics table, rows in the given order."""
+    head = "| model | " + " | ".join(c for c, _ in _COLS) + " |"
+    sep = "|" + "---|" * (len(_COLS) + 1)
+    body = [
+        f"| {name} | " + " | ".join(f"{m[c]:.{d}f}" for c, d in _COLS) + " |"
+        for name, m in rows.items()
+    ]
+    return "\n".join([head, sep, *body])
+
+
+def main() -> None:
+    import joblib
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    from src import train  # imported here: train imports evaluate
+
+    frame = train.model_frame(train.load_shots())
+    tr = frame[frame["fold"] == "train"]
+    te = frame[frame["fold"] == "test"]
+    model = joblib.load(train.MODEL_DIR / "phase2_logreg.joblib")
+
+    y = te["is_goal"].astype(int).to_numpy()
+    preds = {
+        "constant (train goal rate)": np.full(len(te), tr["is_goal"].astype(int).mean()),
+        "phase2 logreg": model.predict_proba(te[train.BASELINE_FEATURES])[:, 1],
+        "StatsBomb xG": te["sb_xg"].to_numpy(dtype=float),
+    }
+    rows = {name: score(y, p) for name, p in preds.items()}
+    print(results_table(rows))
+    print(f"test shots={len(te)} test matches={te['match_id'].nunique()} "
+          f"train shots={len(tr)} train matches={tr['match_id'].nunique()}")
+
+    fig, ax = plt.subplots(figsize=(6, 6))
+    ax.plot([0, 1], [0, 1], "--", color="grey", label="perfect calibration")
+    for name, marker in [("phase2 logreg", "o"), ("StatsBomb xG", "s")]:
+        r = reliability(y, preds[name])
+        ax.plot(r["mean_pred"], r["obs_rate"], marker=marker, label=name)
+    ax.plot([rows["constant (train goal rate)"]["mean_pred"]], [rows["constant (train goal rate)"]["goal_rate"]],
+            "^", color="black", label="constant (train goal rate)")
+    top = max(0.05, float(max(ax.get_xlim()[1], ax.get_ylim()[1])))
+    lim = min(1.0, top)
+    ax.set_xlim(0, lim)
+    ax.set_ylim(0, lim)
+    ax.set_xlabel("Predicted xG")
+    ax.set_ylabel("Observed goal rate")
+    ax.set_title("Phase 2 reliability (test fold, non-penalty shots)")
+    ax.legend(loc="upper left")
+    fig.text(0.01, 0.01, "Data: StatsBomb open data", fontsize=8, color="grey")
+    FIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(FIG_PATH, dpi=150)
+
+
+if __name__ == "__main__":
+    main()

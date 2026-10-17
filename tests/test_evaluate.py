@@ -56,3 +56,17 @@ def test_reliability_bins():
     assert len(r) == 10
     assert r["n"].sum() == 1000
     assert ((r["mean_pred"] - r["obs_rate"]).abs() < 0.1).all()
+
+
+def test_results_table_format():
+    from src.evaluate import results_table
+
+    rows = {
+        "a": {"log_loss": 0.123456, "brier": 0.0345678, "auc": 0.71234, "mean_pred": 0.10267, "goal_rate": 0.1},
+        "b": {"log_loss": 0.2, "brier": 0.05, "auc": 0.5, "mean_pred": 0.1, "goal_rate": 0.1},
+    }
+    lines = results_table(rows).splitlines()
+    assert len(lines) == 4
+    assert lines[0].split("|")[1].strip() == "model"
+    assert "| a | 0.1235 | 0.0346 | 0.712 | 0.103 | 0.100 |" == lines[2]
+    assert lines[3].startswith("| b |")
