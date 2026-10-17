@@ -1,0 +1,99 @@
+"""Extract one row per shot from cached raw StatsBomb events."""
+import json
+import logging
+from pathlib import Path
+
+import pandas as pd
+
+from src.load import RAW_DIR
+
+log = logging.getLogger(__name__)
+
+SHOTS_PATH: Path = Path("data/processed/shots.parquet")
+
+COLUMNS = [
+    "shot_id", "match_id", "competition", "season", "team", "player", "period",
+    "minute", "second", "x", "y", "end_x", "end_y", "end_z", "outcome",
+    "is_goal", "body_part", "technique", "shot_type", "play_pattern",
+    "first_time", "under_pressure", "key_pass_id", "freeze_frame", "sb_xg",
+    "is_penalty", "is_shootout",
+]
+
+
+def _name(d: dict, key: str):
+    v = d.get(key)
+    return v.get("name") if v else None
+
+
+def shots_from_events(events: list[dict], match: dict) -> list[dict]:
+    rows = []
+    for ev in events:
+        if ev.get("type", {}).get("name") != "Shot":
+            continue
+        shot = ev.get("shot", {})
+        end = shot.get("end_location") or [None, None]
+        outcome = _name(shot, "outcome")
+        shot_type = _name(shot, "type")
+        freeze = shot.get("freeze_frame")
+        loc = ev["location"]
+        rows.append({
+            "shot_id": ev["id"],
+            "match_id": match["match_id"],
+            "competition": match["competition"]["competition_name"],
+            "season": match["season"]["season_name"],
+            "team": _name(ev, "team"),
+            "player": _name(ev, "player"),
+            "period": ev["period"],
+            "minute": ev["minute"],
+            "second": ev["second"],
+            "x": loc[0],
+            "y": loc[1],
+            "end_x": end[0],
+            "end_y": end[1],
+            "end_z": end[2] if len(end) > 2 else None,
+            "outcome": outcome,
+            "is_goal": outcome == "Goal",
+            "body_part": _name(shot, "body_part"),
+            "technique": _name(shot, "technique"),
+            "shot_type": shot_type,
+            "play_pattern": _name(ev, "play_pattern"),
+            "first_time": bool(shot.get("first_time", False)),
+            "under_pressure": bool(ev.get("under_pressure", False)),
+            "key_pass_id": shot.get("key_pass_id") or None,
+            "freeze_frame": json.dumps(freeze) if freeze is not None else None,
+            "sb_xg": shot.get("statsbomb_xg"),
+            "is_penalty": shot_type == "Penalty",
+            "is_shootout": ev["period"] == 5,
+        })
+    return rows
+
+
+def build_shots_table(raw_dir: Path = RAW_DIR) -> pd.DataFrame:
+    raw_dir = Path(raw_dir)
+    rows: list[dict] = []
+    seen_matches: set = set()
+    for mf in sorted(raw_dir.glob("matches/*/*.json")):
+        for match in json.loads(mf.read_text()):
+            mid = match["match_id"]
+            if mid in seen_matches:
+                continue
+            seen_matches.add(mid)
+            ev_path = raw_dir / "events" / f"{mid}.json"
+            if not ev_path.exists():
+                log.warning("missing events file for match %s", mid)
+                continue
+            rows.extend(shots_from_events(json.loads(ev_path.read_text()), match))
+    df = pd.DataFrame(rows, columns=COLUMNS)
+    df = df.drop_duplicates("shot_id")
+    return df.sort_values(["match_id", "period", "minute", "second"]).reset_index(drop=True)
+
+
+def main() -> None:
+    df = build_shots_table()
+    SHOTS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    df.to_parquet(SHOTS_PATH, index=False)
+    print(f"wrote {len(df)} shots to {SHOTS_PATH}")
+
+
+if __name__ == "__main__":
+    main()
