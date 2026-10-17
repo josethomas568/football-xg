@@ -53,6 +53,34 @@ Counts include all shots; penalty and shoot-out columns show how many are includ
 - 3960 matches, more than the ~3,500 expected; the open-data repo has grown.
 - Shoot-out shots (period 5): 363, kept in the table and flagged `is_shootout`; they must be excluded from modelling along with penalties.
 - The 3960 files cached before the atomic-write change were re-serialised by `json.dump` (same content, not byte-identical to upstream); files fetched from now on are written byte-identical.
-- No model metrics yet.
+- No model metrics at this stage (see Phase 2 below).
+
+## Phase 2 — Baseline
+
+- Date: 2026-10-16
+- Commands: `joblock.py run -- .venv/bin/python -m src.train`, then `joblock.py run -- .venv/bin/python -m src.evaluate`
+- Population: non-penalty shots. Split grouped by `match_id` (seed 42): train 79565 shots / 3168 matches, test 20150 shots / 792 matches (20.0% of matches).
+- Model: standardised logistic regression on `distance_m` and `angle_rad`, no resampling or class weights. Standardised coefficients: distance_m -0.5645, angle_rad +0.3602, intercept -2.4557 (farther lowers xG, wider angle raises it).
+- Constant baseline: goal rate on the train fold applied to every test shot. StatsBomb xG (`sb_xg`) is a benchmark only, never a feature.
+
+### Test-fold metrics
+
+| model | log_loss | brier | auc | mean_pred | goal_rate |
+|---|---|---|---|---|---|
+| constant (train goal rate) | 0.3284 | 0.0912 | 0.500 | 0.103 | 0.101 |
+| phase2 logreg | 0.2913 | 0.0829 | 0.744 | 0.103 | 0.101 |
+| StatsBomb xG | 0.2633 | 0.0750 | 0.810 | 0.096 | 0.101 |
+
+- Gap to StatsBomb xG, log loss: +0.0280 (logreg worse).
+- Gap to StatsBomb xG, Brier: +0.0079 (logreg worse).
+
+![Phase 2 reliability](figures/phase2_reliability.png)
+
+Reliability (decile bins, test fold):
+- Both curves sit close to the diagonal below about 0.2.
+- In its top decile the logreg slightly overpredicts (about 0.32 predicted vs 0.30 observed).
+- StatsBomb's top bin reaches about 0.40 predicted vs 0.42 observed, so it separates high-xG chances better. Decile bins compress the upper range.
+
+Hand-written (not script output): the date, the gap lines (differences of the table values), and the reliability commentary (read from the figure). The table, counts and coefficients are pasted from `src.train` / `src.evaluate` output.
 
 Data: StatsBomb open data (https://github.com/hudl/open-data).
