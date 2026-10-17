@@ -88,11 +88,38 @@ def build_shots_table(raw_dir: Path = RAW_DIR) -> pd.DataFrame:
     return df.sort_values(["match_id", "period", "minute", "second"]).reset_index(drop=True)
 
 
+def _summ(g: pd.DataFrame) -> dict:
+    n = len(g)
+    goals = int(g["is_goal"].sum())
+    nff = int(g["freeze_frame"].isna().sum())
+    return {
+        "shots": n,
+        "goals": goals,
+        "goal_rate": round(goals / n, 3) if n else 0.0,
+        "penalties": int(g["is_penalty"].sum()),
+        "shootout": int(g["is_shootout"].sum()),
+        "no_freeze_frame": nff,
+        "no_ff_pct": round(100 * nff / n, 1) if n else 0.0,
+    }
+
+
+def summarize(df: pd.DataFrame) -> pd.DataFrame:
+    """Per-competition summary (shots desc) plus a final ALL row."""
+    rows = {name: _summ(g) for name, g in df.groupby("competition")}
+    out = pd.DataFrame.from_dict(rows, orient="index").sort_values("shots", ascending=False, kind="stable")
+    out.loc["ALL"] = _summ(df)
+    for c in ["shots", "goals", "penalties", "shootout", "no_freeze_frame"]:
+        out[c] = out[c].astype(int)
+    out.index.name = "competition"
+    return out
+
+
 def main() -> None:
     df = build_shots_table()
     SHOTS_PATH.parent.mkdir(parents=True, exist_ok=True)
     df.to_parquet(SHOTS_PATH, index=False)
     print(f"wrote {len(df)} shots to {SHOTS_PATH}")
+    print(summarize(df).to_string())
 
 
 if __name__ == "__main__":

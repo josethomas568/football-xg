@@ -1,6 +1,8 @@
 import json
 
-from src.shots import build_shots_table, shots_from_events
+import pandas as pd
+
+from src.shots import build_shots_table, shots_from_events, summarize
 
 MATCH = {
     "match_id": 1,
@@ -130,3 +132,24 @@ def test_build_shots_table_skips_missing_events(tmp_path, caplog):
     _write(tmp_path / "events/1.json", [shot_event()])
     df = build_shots_table(tmp_path)
     assert len(df) == 1
+
+
+def test_summarize():
+    df = pd.DataFrame({
+        "competition": ["A", "A", "A", "B", "B"],
+        "is_goal": [True, False, False, True, False],
+        "is_penalty": [False, True, False, False, False],
+        "is_shootout": [False, False, False, False, False],
+        "freeze_frame": ["[]", None, "[]", "[]", "[]"],
+    })
+    out = summarize(df)
+    assert list(out.index) == ["A", "B", "ALL"]
+    allrow = out.loc["ALL"]
+    assert allrow["shots"] == 5
+    assert allrow["goals"] == 2
+    assert allrow["goal_rate"] == 0.4
+    assert allrow["no_freeze_frame"] == 1
+    assert allrow["no_ff_pct"] == 20.0
+    comp = out.drop("ALL")
+    for c in ["shots", "goals", "penalties", "shootout", "no_freeze_frame"]:
+        assert comp[c].sum() == allrow[c]
