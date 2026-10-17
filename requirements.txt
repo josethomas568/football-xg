@@ -1,0 +1,10 @@
+pandas
+pyarrow
+numpy
+scikit-learn
+lightgbm
+statsbombpy
+mplsoccer
+shap
+matplotlib
+pytest
