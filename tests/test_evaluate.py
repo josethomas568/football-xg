@@ -88,3 +88,21 @@ def test_gap_table():
         "| worse | +0.0366 | +0.0150 |",
         "| better | -0.0134 | -0.0050 |",
     ]
+
+
+def test_plot_reliability_writes_figure(tmp_path):
+    from src.evaluate import plot_reliability
+
+    rng = np.random.default_rng(0)
+    p = rng.uniform(0, 0.4, size=500)
+    y = rng.binomial(1, p)
+    path = tmp_path / "figures" / "r.png"
+    fig = plot_reliability(y, {"phase2 logreg": p, "StatsBomb xG": p / 2}, "A title", path)
+    assert path.read_bytes().startswith(b"\x89PNG")
+    ax = fig.axes[0]
+    assert ax.get_title() == "A title"
+    assert [line.get_label() for line in ax.get_lines()] == [
+        "perfect calibration", "phase2 logreg", "StatsBomb xG",
+    ]
+    assert ax.get_xlim() == ax.get_ylim()
+    assert ax.get_xlim()[1] < 1

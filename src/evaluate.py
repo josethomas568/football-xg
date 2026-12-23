@@ -69,7 +69,8 @@ def reliability(y, p, n_bins: int = 10) -> pd.DataFrame:
     ).reset_index()
 
 
-FIG_PATH = Path("reports/figures/phase3_reliability.png")
+FIG_DIR = Path("reports/figures")
+_MARKERS = {"phase2 logreg": "o", "phase3 logreg": "D", "StatsBomb xG": "s"}
 _COLS = [("log_loss", 4), ("brier", 4), ("auc", 3), ("mean_pred", 3), ("goal_rate", 3)]
 
 
@@ -95,12 +96,33 @@ def gap_table(scores: dict[str, dict], benchmark: str = "StatsBomb xG") -> str:
     return "\n".join(["| model | log_loss_gap | brier_gap |", "|---|---|---|", *body])
 
 
+def plot_reliability(y, preds: dict[str, np.ndarray], title: str, path: Path):
+    """Save a reliability figure with one decile curve per entry of preds; return it."""
+    from matplotlib.figure import Figure  # no pyplot, so no display backend is needed
+
+    fig = Figure(figsize=(6, 6))
+    ax = fig.subplots()
+    ax.plot([0, 1], [0, 1], "--", color="grey", label="perfect calibration")
+    for name, p in preds.items():
+        r = reliability(y, p)
+        ax.plot(r["mean_pred"], r["obs_rate"], marker=_MARKERS[name], label=name)
+    plotted = [v for line in ax.get_lines()[1:] for v in (*line.get_xdata(), *line.get_ydata())]
+    lim = min(1.0, float(max(plotted)) + 0.03)  # [1:] skips the 0-1 diagonal
+    ax.set_xlim(0, lim)
+    ax.set_ylim(0, lim)
+    ax.set_xlabel("Predicted xG")
+    ax.set_ylabel("Observed goal rate")
+    ax.set_title(title)
+    ax.legend(loc="upper left")
+    fig.text(0.01, 0.01, "Data: StatsBomb open data", fontsize=8, color="grey")
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=150)
+    return fig
+
+
 def main() -> None:
     import joblib
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
 
     from src import train  # imported here: train imports evaluate
 
@@ -124,23 +146,17 @@ def main() -> None:
     print(f"test shots={len(te)} test matches={te['match_id'].nunique()} "
           f"train shots={len(tr)} train matches={tr['match_id'].nunique()}")
 
-    fig, ax = plt.subplots(figsize=(6, 6))
-    ax.plot([0, 1], [0, 1], "--", color="grey", label="perfect calibration")
-    for name, marker in [("phase2 logreg", "o"), ("phase3 logreg", "D"), ("StatsBomb xG", "s")]:
-        r = reliability(y, preds[name])
-        ax.plot(r["mean_pred"], r["obs_rate"], marker=marker, label=name)
-    plotted = [v for line in ax.get_lines()[1:] for v in (*line.get_xdata(), *line.get_ydata())]
-    lim = min(1.0, float(max(plotted)) + 0.03)  # [1:] skips the 0-1 diagonal
-    ax.set_xlim(0, lim)
-    ax.set_ylim(0, lim)
-    ax.set_xlabel("Predicted xG")
-    ax.set_ylabel("Observed goal rate")
-    ax.set_title("Phase 3 reliability (test fold, non-penalty shots)")
-    ax.legend(loc="upper left")
-    fig.text(0.01, 0.01, "Data: StatsBomb open data", fontsize=8, color="grey")
-    FIG_PATH.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(FIG_PATH, dpi=150)
-    plt.close(fig)
+    figures = {
+        "Phase 2": ["phase2 logreg", "StatsBomb xG"],
+        "Phase 3": ["phase2 logreg", "phase3 logreg", "StatsBomb xG"],
+    }
+    for phase, names in figures.items():
+        plot_reliability(
+            y,
+            {name: preds[name] for name in names},
+            f"{phase} reliability (test fold, no penalties or direct corners)",
+            FIG_DIR / f"{phase.lower().replace(' ', '')}_reliability.png",
+        )
 
 
 if __name__ == "__main__":

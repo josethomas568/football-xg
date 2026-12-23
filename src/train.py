@@ -1,4 +1,4 @@
-"""Fit the baseline and context logistic regressions (non-penalty shots)."""
+"""Fit the baseline and context logistic regressions (no penalties or direct corners)."""
 from collections.abc import Callable
 from pathlib import Path
 
@@ -34,8 +34,9 @@ def load_shots(path: Path = SHOTS_PATH) -> pd.DataFrame:
 
 
 def model_frame(shots: pd.DataFrame) -> pd.DataFrame:
-    """Non-penalty shots with geometry and the persistent match-grouped fold."""
-    df = add_geometry(shots[~shots["is_penalty"].astype(bool)])
+    """Shots except penalties and direct corners, with geometry and the persistent match-grouped fold."""
+    keep = ~shots["is_penalty"].astype(bool) & (shots["shot_type"] != "Corner")
+    df = add_geometry(shots[keep])
     split = load_or_make_split(shots["match_id"])
     return df.merge(split, on="match_id", how="left", validate="many_to_one")
 
