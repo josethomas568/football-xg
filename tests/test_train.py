@@ -35,23 +35,36 @@ def _proba(model, df):
     return model.predict_proba(df[CONTEXT_FEATURES])[:, 1]
 
 
-def test_model_frame_drops_penalties():
-    shots = pd.DataFrame(
+def _typed_shots(shot_types, is_penalty):
+    n = len(shot_types)
+    return pd.DataFrame(
         {
-            "shot_id": ["a", "b", "c", "d"],
-            "match_id": [1, 1, 2, 2],
-            "competition": ["X"] * 4,
-            "x": [100.0, 108.0, 110.0, 105.0],
-            "y": [40.0, 40.0, 35.0, 45.0],
-            "is_goal": [False, True, False, True],
-            "is_penalty": [False, True, True, False],  # c is a shoot-out penalty
-            "sb_xg": [0.1, 0.76, 0.76, 0.2],
+            "shot_id": [str(i) for i in range(n)],
+            "match_id": [i % 2 + 1 for i in range(n)],
+            "competition": ["X"] * n,
+            "x": [108.0] * n,
+            "y": [40.0] * n,
+            "is_goal": [False] * n,
+            "is_penalty": is_penalty,
+            "shot_type": shot_types,
+            "sb_xg": [0.1] * n,
         }
     )
+
+
+def test_model_frame_drops_penalties():
+    # "2" is a shoot-out penalty under another shot type: the flag decides, not the type.
+    shots = _typed_shots(["Open Play", "Penalty", "Open Play", "Open Play"], [False, True, True, False])
     out = model_frame(shots)
-    assert len(out) == 2
+    assert list(out["shot_id"]) == ["0", "3"]
     assert not out["is_penalty"].any()
     assert {"fold", "distance_m", "angle_rad"} <= set(out.columns)
+
+
+def test_model_frame_drops_direct_corners():
+    shots = _typed_shots(["Open Play", "Corner", "Free Kick", "Kick Off"], [False] * 4)
+    out = model_frame(shots)
+    assert list(out["shot_type"]) == ["Open Play", "Free Kick", "Kick Off"]
 
 
 def test_fit_baseline_monotone():

@@ -9,7 +9,7 @@ Shot-level expected goals (xG) model built on free StatsBomb open data, benchmar
 - Train/test splits are always grouped by `match_id`. Never split shots from one match across train and test.
 - Never use StatsBomb's `shot_statsbomb_xg` as a feature. It is the benchmark only.
 - Never oversample, undersample or class-weight goals. It breaks calibration.
-- Penalties are excluded from the main model (report non-penalty xG). Own goals are dropped.
+- Penalties and direct corners (`shot_type` "Corner") are excluded from the main model (report non-penalty xG). Own goals are dropped.
 - StatsBomb pitch is 120 x 80 units; goal centre is at (120, 40), posts at y = 36 and 44. Convert to metres (105 x 68 pitch, goal 7.32 m wide) before computing distance and angle.
 - Model selection uses log loss and Brier score, not AUC.
 - Fix random seeds. Every result in `reports/` must be reproducible by running the scripts in `src/`.
