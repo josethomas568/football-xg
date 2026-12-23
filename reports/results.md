@@ -76,6 +76,8 @@ Counts include all shots; penalty and shoot-out columns show how many are includ
 
 ![Phase 2 reliability](figures/phase2_reliability.png)
 
+The current `src.evaluate` writes only the Phase 3 figure. This one is produced by running `src.train` then `src.evaluate` at commit 67f2641.
+
 Reliability (decile bins, test fold):
 - Below about 0.2, both curves are within about 0.03 of the diagonal.
 - In its top decile the logreg slightly overpredicts (about 0.32 predicted vs 0.30 observed).
@@ -94,7 +96,7 @@ Data: StatsBomb open data (https://github.com/hudl/open-data).
 
 ### Features
 
-Only what is known when the ball is struck.
+Only what is known when the ball is struck, with one apparent exception: the Corner category of `shot_type` (see the coefficient notes).
 
 - Geometry: `distance_m`, `angle_rad`.
 - Categorical: `body_part`, `technique`, `shot_type`, `play_pattern`, `assist_type` (through ball, cutback, cross, other, none; taken from the key pass).
@@ -146,15 +148,16 @@ Largest by size:
 | shot_type_Free Kick | -1.1094 |
 
 - One-hot columns keep every category, so read a category against the others in its group, not as an effect on its own.
-- `shot_type_infrequent_sklearn` is the shared column for direct Corner and Kick Off shots (25 training shots). Its large value rests on very few shots and should not be read as a finding.
+- `shot_type_infrequent_sklearn` is the shared column for direct Corner and Kick Off shots (25 training shots). Its large value should not be read as a finding: the shots are very few, and the Corner ones are selected by outcome. The whole table has only 33 Corner shots in 3960 matches, 18 of them goals (54.5%), each with a StatsBomb xG of at most 0.0002. A direct corner appears to be logged as a shot mainly when it goes in or nearly does, so the category carries information about the result (an inference; StatsBomb's logging rule was not checked). The test fold has 11 Corner / Kick Off shots, 3 of them goals. Refitting and scoring without Corner / Kick Off shots in either fold moves the Phase 3 log loss gap to StatsBomb from +0.0071 to +0.0080; the Brier gap stays +0.0023.
 - `distance_m` (-0.827) and `angle_rad` (+0.4703) are per standard deviation, so they are not on the same scale as the 0/1 columns.
+- `technique_Lob`: non-penalty lobs score 25.6% against a mean StatsBomb xG of 14.5%, so the label may be partly applied with hindsight; this is a suspicion, not shown.
 
 ![Phase 3 reliability](figures/phase3_reliability.png)
 
 Reliability (decile bins, test fold):
 - The Phase 3 curve stays within about 0.02 of the diagonal in every bin.
-- Its top bin is about 0.40 predicted vs 0.39 observed. Phase 2 reached only about 0.32 predicted, so Phase 3 separates high-xG chances much better, over a range close to StatsBomb's.
+- Its top bin is about 0.39 predicted vs 0.39 observed. Phase 2 reached only about 0.32 predicted, so Phase 3 separates high-xG chances much better, over a range close to StatsBomb's.
 
-Hand-written (not script output): the date, the gain and gap-change lines (differences of the table values), the choice of largest coefficients, the Corner / Kick Off membership and 25-shot count (from a one-off check of the training fold), and the reliability commentary (read from the figure). The two tables, the test/train counts line and the coefficient line are pasted from `src.evaluate` / `src.train` output.
+Hand-written (not script output): the date, the gain and gap-change lines (differences of the table values), the choice of largest coefficients, the Corner / Kick Off membership and 25-shot count (from a one-off check of the training fold), the Corner counts and StatsBomb xG ceiling, the Corner / Kick Off test-fold counts, the gaps without those shots and the lob goal rate and mean xG (one-off checks), and the reliability commentary (read from the figure). The two tables, the test/train counts line and the coefficient line are pasted from `src.evaluate` / `src.train` output.
 
 Data: StatsBomb open data (https://github.com/hudl/open-data).

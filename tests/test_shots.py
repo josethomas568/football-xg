@@ -229,11 +229,12 @@ def test_assist_type_ignores_outcome_flags(base):
     assert scored == missed
 
 
-def test_shot_flags():
+@pytest.mark.parametrize("flag", FLAGS)
+def test_shot_flags(flag):
     ev = shot_event()
-    ev["shot"]["one_on_one"] = True
+    ev["shot"][flag] = True
     row = shots_from_events([ev], MATCH)[0]
-    assert {f: row[f] for f in FLAGS} == {f: f == "one_on_one" for f in FLAGS}
+    assert {f: row[f] for f in FLAGS} == {f: f == flag for f in FLAGS}
 
 
 def test_assist_joined_from_events():
