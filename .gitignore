@@ -1,5 +1,6 @@
 data/raw/
-data/processed/
+data/processed/*
+!data/processed/split.parquet
 models/
 __pycache__/
 .pytest_cache/
@@ -8,3 +9,5 @@ __pycache__/
 .DS_Store
 .ipynb_checkpoints/
 .superpowers/
+.claude/worktrees/
+handoffs/
