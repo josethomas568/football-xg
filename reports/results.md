@@ -59,7 +59,7 @@ Counts include all shots; penalty and shoot-out columns show how many are includ
 
 - Date: 2026-10-16
 - Commands: `joblock.py run -- .venv/bin/python -m src.train`, then `joblock.py run -- .venv/bin/python -m src.evaluate`
-- Population: non-penalty shots. Split grouped by `match_id` (seed 42): train 79565 shots / 3168 matches, test 20150 shots / 792 matches (20.0% of matches).
+- Population: non-penalty shots. Split grouped by `match_id` (seed 42): train 79565 shots / 3168 matches, test 20150 shots / 792 matches (20.0% of matches). The split is committed as `data/processed/split.parquet`, so the test set stays fixed if the dataset grows.
 - Model: standardised logistic regression on `distance_m` and `angle_rad`, no resampling or class weights. Standardised coefficients: distance_m -0.5645, angle_rad +0.3602, intercept -2.4557 (farther lowers xG, wider angle raises it).
 - Constant baseline: goal rate on the train fold applied to every test shot. StatsBomb xG (`sb_xg`) is a benchmark only, never a feature.
 
@@ -77,7 +77,7 @@ Counts include all shots; penalty and shoot-out columns show how many are includ
 ![Phase 2 reliability](figures/phase2_reliability.png)
 
 Reliability (decile bins, test fold):
-- Both curves sit close to the diagonal below about 0.2.
+- Below about 0.2, both curves are within about 0.03 of the diagonal.
 - In its top decile the logreg slightly overpredicts (about 0.32 predicted vs 0.30 observed).
 - StatsBomb's top bin reaches about 0.40 predicted vs 0.42 observed, so it separates high-xG chances better. Decile bins compress the upper range.
 

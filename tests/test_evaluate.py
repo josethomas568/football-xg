@@ -2,6 +2,7 @@ import math
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from src.evaluate import load_or_make_split, make_split, reliability, score
 
@@ -44,7 +45,8 @@ def test_score_known_values():
 
 def test_metrics_finite_at_extremes():
     s = score([1, 0], [0.0, 1.0])
-    assert math.isfinite(s["log_loss"])
+    # Pins our clip at 1e-6: sklearn's internal clip would give about 36.04 instead.
+    assert s["log_loss"] == pytest.approx(-math.log(1e-6))
 
 
 def test_reliability_bins():

@@ -20,7 +20,7 @@ Shot-level expected goals (xG) model built on free StatsBomb open data, benchmar
 
 ```
 data/raw/          untouched StatsBomb JSON (gitignored)
-data/processed/    shots.parquet, one row per shot
+data/processed/    shots.parquet, one row per shot; split.parquet, train/test split (tracked)
 src/load.py        pull competitions, matches, events
 src/shots.py       extract shots.parquet + summary
 src/features.py    geometry, context, freeze-frame features

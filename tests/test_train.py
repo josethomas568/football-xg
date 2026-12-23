@@ -4,10 +4,7 @@ import pandas as pd
 from src.train import BASELINE_FEATURES, fit_baseline, model_frame
 
 
-def test_model_frame_drops_penalties(tmp_path, monkeypatch):
-    import src.evaluate as ev
-
-    monkeypatch.setattr(ev, "SPLIT_PATH", tmp_path / "split.parquet")
+def test_model_frame_drops_penalties():
     shots = pd.DataFrame(
         {
             "shot_id": ["a", "b", "c", "d"],

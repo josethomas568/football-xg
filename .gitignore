@@ -1,5 +1,6 @@
 data/raw/
-data/processed/
+data/processed/*
+!data/processed/split.parquet
 models/
 __pycache__/
 .pytest_cache/

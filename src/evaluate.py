@@ -116,8 +116,8 @@ def main() -> None:
         ax.plot(r["mean_pred"], r["obs_rate"], marker=marker, label=name)
     ax.plot([rows["constant (train goal rate)"]["mean_pred"]], [rows["constant (train goal rate)"]["goal_rate"]],
             "^", color="black", label="constant (train goal rate)")
-    top = max(0.05, float(max(ax.get_xlim()[1], ax.get_ylim()[1])))
-    lim = min(1.0, top)
+    plotted = [v for line in ax.get_lines()[1:] for v in (*line.get_xdata(), *line.get_ydata())]
+    lim = min(1.0, float(max(plotted)) + 0.03)  # [1:] skips the 0-1 diagonal
     ax.set_xlim(0, lim)
     ax.set_ylim(0, lim)
     ax.set_xlabel("Predicted xG")
@@ -127,6 +127,7 @@ def main() -> None:
     fig.text(0.01, 0.01, "Data: StatsBomb open data", fontsize=8, color="grey")
     FIG_PATH.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(FIG_PATH, dpi=150)
+    plt.close(fig)
 
 
 if __name__ == "__main__":
