@@ -57,46 +57,55 @@ Counts include all shots; penalty and shoot-out columns show how many are includ
 
 ## Phase 2 — Baseline
 
-- Date: 2026-10-16
+- Date: 2026-10-16. Restated on 2026-12-22 for #8, which removes direct corners from the population (see "Direct corners" under Phase 3).
+- Before the restatement (direct corners included): phase2 logreg log loss 0.2913, Brier 0.0829; StatsBomb xG 0.2633, 0.0750.
 - Commands: `joblock.py run -- .venv/bin/python -m src.train`, then `joblock.py run -- .venv/bin/python -m src.evaluate`
-- Population: non-penalty shots. Split grouped by `match_id` (seed 42): train 79565 shots / 3168 matches, test 20150 shots / 792 matches (20.0% of matches). The split is committed as `data/processed/split.parquet`, so existing matches keep their fold if the dataset grows (new matches are assigned by a hash of `match_id`, so some can join the test set).
-- Model: standardised logistic regression on `distance_m` and `angle_rad`, no resampling or class weights. Standardised coefficients: distance_m -0.5645, angle_rad +0.3602, intercept -2.4557 (farther lowers xG, wider angle raises it).
+- Population: shots other than penalties and direct corners (`shot_type` Corner). Split grouped by `match_id` (seed 42): train 79541 shots / 3168 matches, test 20141 shots / 792 matches (20.0% of matches). The split is committed as `data/processed/split.parquet`, so existing matches keep their fold if the dataset grows (new matches are assigned by a hash of `match_id`, so some can join the test set).
+- Model: standardised logistic regression on `distance_m` and `angle_rad`, no resampling or class weights. Standardised coefficients: distance_m -0.5784, angle_rad +0.3558, intercept -2.4629 (farther lowers xG, wider angle raises it).
 - Constant baseline: goal rate on the train fold applied to every test shot. StatsBomb xG (`sb_xg`) is a benchmark only, never a feature.
 
 ### Test-fold metrics
 
 | model | log_loss | brier | auc | mean_pred | goal_rate |
 |---|---|---|---|---|---|
-| constant (train goal rate) | 0.3284 | 0.0912 | 0.500 | 0.103 | 0.101 |
-| phase2 logreg | 0.2913 | 0.0829 | 0.744 | 0.103 | 0.101 |
-| StatsBomb xG | 0.2633 | 0.0750 | 0.810 | 0.096 | 0.101 |
+| constant (train goal rate) | 0.3281 | 0.0911 | 0.500 | 0.103 | 0.101 |
+| phase2 logreg | 0.2907 | 0.0828 | 0.745 | 0.103 | 0.101 |
+| StatsBomb xG | 0.2621 | 0.0748 | 0.811 | 0.096 | 0.101 |
 
-- Gap to StatsBomb xG, log loss: +0.0280 (logreg worse).
+- Gap to StatsBomb xG, log loss: +0.0286 (logreg worse).
 - Gap to StatsBomb xG, Brier: +0.0079 (logreg worse).
 
 ![Phase 2 reliability](figures/phase2_reliability.png)
-
-The current `src.evaluate` writes only the Phase 3 figure. This one is produced by running `src.train` then `src.evaluate` at commit 67f2641.
 
 Reliability (decile bins, test fold):
 - Below about 0.2, both curves are within about 0.03 of the diagonal.
 - In its top decile the logreg slightly overpredicts (about 0.32 predicted vs 0.30 observed).
 - StatsBomb's top bin reaches about 0.40 predicted vs 0.42 observed, so it separates high-xG chances better. Decile bins compress the upper range.
 
-Hand-written (not script output): the date, the gap lines (differences of the table values), and the reliability commentary (read from the figure). The table, counts and coefficients are pasted from `src.train` / `src.evaluate` output.
+Hand-written (not script output): the dates, the before-restatement scores (from the previous version of this entry), the share of matches in the test fold, and the reliability commentary (read from the figure). The table rows (a subset of the printed table), gaps, counts and coefficients are pasted from `src.train` / `src.evaluate` output.
 
 Data: StatsBomb open data (https://github.com/hudl/open-data).
 
 ## Phase 3 — Context features
 
-- Date: 2026-12-22
-- Commands, each through `joblock.py run --`: `.venv/bin/python -m src.shots` (rebuilds `shots.parquet` with the new columns), `-m src.train`, `-m src.evaluate`
-- Population, split and regularisation are as in Phase 2: non-penalty shots, train 79565 shots / 3168 matches, test 20150 shots / 792 matches, no resampling or class weights.
+- Date: 2026-12-22. Restated on 2026-12-22 for #8, which removes direct corners from the population.
+- Before the restatement (direct corners included): phase3 logreg log loss 0.2704, Brier 0.0772; StatsBomb xG 0.2633, 0.0750.
+- Commands, each through `joblock.py run --`: `.venv/bin/python -m src.shots` (rebuilds `shots.parquet` with the new columns), `-m src.train`, `-m src.evaluate` (the restatement reran the last two; `shots.parquet` is unchanged)
+- Population, split and regularisation are as in Phase 2: shots other than penalties and direct corners, train 79541 shots / 3168 matches, test 20141 shots / 792 matches, no resampling or class weights.
 - Model: logistic regression (C=1) on standardised `distance_m` and `angle_rad`, one-hot categories (those with fewer than 100 training shots share one column) and 0/1 flags.
+
+### Direct corners
+
+Shots with `shot_type` Corner are excluded from every model and from the StatsBomb benchmark. `shots.parquet` still holds them; `model_frame` drops them.
+
+- Why: the whole table has 33 Corner shots in 3960 matches, 18 of them goals (54.5%), each with a StatsBomb xG of at most 0.0002. A direct corner appears to be logged as a shot mainly when it goes in or nearly does, so the category carries information about the result (an inference; StatsBomb's logging rule was not checked).
+- What changed: 24 training shots and 9 test shots (3 of them goals) left the population. No match was lost and no match changed fold.
+- StatsBomb's scores improved the most (log loss 0.2633 to 0.2621), since it had given the test-fold corner goals almost no chance. Phase 3 moved less (0.2704 to 0.2702), so its log loss gap to StatsBomb widened from +0.0071 to +0.0080. The Brier gap stayed at +0.0023.
+- Kick Off shots stay in: there is no evidence that they are selected by outcome.
 
 ### Features
 
-Only what is known when the ball is struck, with one apparent exception: the Corner category of `shot_type` (see the coefficient notes).
+Only what is known when the ball is struck.
 
 - Geometry: `distance_m`, `angle_rad`.
 - Categorical: `body_part`, `technique`, `shot_type`, `play_pattern`, `assist_type` (through ball, cutback, cross, other, none; taken from the key pass).
@@ -112,44 +121,45 @@ Left out:
 
 | model | log_loss | brier | auc | mean_pred | goal_rate |
 |---|---|---|---|---|---|
-| constant (train goal rate) | 0.3284 | 0.0912 | 0.500 | 0.103 | 0.101 |
-| phase2 logreg | 0.2913 | 0.0829 | 0.744 | 0.103 | 0.101 |
-| phase3 logreg | 0.2704 | 0.0772 | 0.794 | 0.103 | 0.101 |
-| StatsBomb xG | 0.2633 | 0.0750 | 0.810 | 0.096 | 0.101 |
+| constant (train goal rate) | 0.3281 | 0.0911 | 0.500 | 0.103 | 0.101 |
+| phase2 logreg | 0.2907 | 0.0828 | 0.745 | 0.103 | 0.101 |
+| phase3 logreg | 0.2702 | 0.0771 | 0.794 | 0.102 | 0.101 |
+| StatsBomb xG | 0.2621 | 0.0748 | 0.811 | 0.096 | 0.101 |
 
 Gap to StatsBomb xG (model minus benchmark; positive means worse):
 
 | model | log_loss_gap | brier_gap |
 |---|---|---|
-| constant (train goal rate) | +0.0651 | +0.0162 |
-| phase2 logreg | +0.0280 | +0.0079 |
-| phase3 logreg | +0.0071 | +0.0023 |
+| constant (train goal rate) | +0.0660 | +0.0163 |
+| phase2 logreg | +0.0286 | +0.0079 |
+| phase3 logreg | +0.0080 | +0.0023 |
 
-`test shots=20150 test matches=792 train shots=79565 train matches=3168`
+`test shots=20141 test matches=792 train shots=79541 train matches=3168`
 
-- Gain over Phase 2: log loss 0.2913 to 0.2704 (-0.0209), Brier 0.0829 to 0.0772 (-0.0057).
-- The gap to StatsBomb xG fell from +0.0280 to +0.0071 in log loss and from +0.0079 to +0.0023 in Brier. StatsBomb is still ahead on both.
+- Gain over Phase 2: log loss 0.2907 to 0.2702 (-0.0205), Brier 0.0828 to 0.0771 (-0.0057).
+- The gap to StatsBomb xG fell from +0.0286 to +0.0080 in log loss and from +0.0079 to +0.0023 in Brier. StatsBomb is still ahead on both.
 
 ### Coefficients
 
 ```
-phase3_logreg: coef={'distance_m': -0.827, 'angle_rad': 0.4703, 'body_part_Head': -0.6497, 'body_part_Left Foot': 0.2857, 'body_part_Other': -0.3525, 'body_part_Right Foot': 0.3277, 'technique_Backheel': -1.1772, 'technique_Diving Header': 0.8073, 'technique_Half Volley': -0.2769, 'technique_Lob': 1.2936, 'technique_Normal': 0.2299, 'technique_Overhead Kick': -0.841, 'technique_Volley': -0.4245, 'shot_type_Free Kick': -1.1094, 'shot_type_Open Play': -2.0357, 'shot_type_infrequent_sklearn': 2.7563, 'play_pattern_From Corner': -0.481, 'play_pattern_From Counter': 0.1795, 'play_pattern_From Free Kick': -0.1051, 'play_pattern_From Goal Kick': 0.0786, 'play_pattern_From Keeper': -0.0885, 'play_pattern_From Kick Off': -0.0873, 'play_pattern_From Throw In': -0.0735, 'play_pattern_Other': 0.1792, 'play_pattern_Regular Play': 0.0094, 'assist_type_cross': -0.2982, 'assist_type_cutback': -0.387, 'assist_type_none': -0.1525, 'assist_type_other': -0.2397, 'assist_type_through_ball': 0.6886, 'first_time': 0.0994, 'under_pressure': -0.0805, 'one_on_one': 0.3852, 'open_goal': 1.1233, 'aerial_won': -0.4875, 'redirect': -0.1277, 'follows_dribble': 0.3846} intercept=-0.5969
+phase3_logreg: coef={'distance_m': -0.8361, 'angle_rad': 0.4682, 'body_part_Head': -0.8127, 'body_part_Left Foot': 0.1235, 'body_part_Other': -0.5859, 'body_part_Right Foot': 0.1635, 'technique_Backheel': -1.2746, 'technique_Diving Header': 0.5964, 'technique_Half Volley': -0.3611, 'technique_Lob': 1.2281, 'technique_Normal': 0.1521, 'technique_Overhead Kick': -0.9657, 'technique_Volley': -0.4868, 'shot_type_Free Kick': -0.0933, 'shot_type_Open Play': -1.018, 'shot_type_infrequent_sklearn': -0.0002, 'play_pattern_From Corner': -0.5684, 'play_pattern_From Counter': 0.0977, 'play_pattern_From Free Kick': -0.177, 'play_pattern_From Goal Kick': -0.0085, 'play_pattern_From Keeper': -0.1767, 'play_pattern_From Kick Off': -0.1666, 'play_pattern_From Throw In': -0.1458, 'play_pattern_Other': 0.099, 'play_pattern_Regular Play': -0.0652, 'assist_type_cross': -0.4428, 'assist_type_cutback': -0.5288, 'assist_type_none': -0.2924, 'assist_type_other': -0.3781, 'assist_type_through_ball': 0.5306, 'first_time': 0.0982, 'under_pressure': -0.0812, 'one_on_one': 0.3954, 'open_goal': 1.1459, 'aerial_won': -0.4876, 'redirect': -0.1576, 'follows_dribble': 0.0644} intercept=-1.1592
 ```
 
 Largest by size:
 
 | feature | coefficient |
 |---|---|
-| shot_type_infrequent_sklearn | +2.7563 |
-| shot_type_Open Play | -2.0357 |
-| technique_Lob | +1.2936 |
-| technique_Backheel | -1.1772 |
-| open_goal | +1.1233 |
-| shot_type_Free Kick | -1.1094 |
+| technique_Backheel | -1.2746 |
+| technique_Lob | +1.2281 |
+| open_goal | +1.1459 |
+| shot_type_Open Play | -1.0180 |
+| technique_Overhead Kick | -0.9657 |
+| distance_m | -0.8361 |
 
-- One-hot columns keep every category, so read a category against the others in its group, not as an effect on its own.
-- `shot_type_infrequent_sklearn` is the shared column for direct Corner and Kick Off shots (25 training shots). Its large value should not be read as a finding: the shots are very few, and the Corner ones appear to be selected by outcome. The whole table has only 33 Corner shots in 3960 matches, 18 of them goals (54.5%), each with a StatsBomb xG of at most 0.0002. A direct corner appears to be logged as a shot mainly when it goes in or nearly does, so the category carries information about the result (an inference; StatsBomb's logging rule was not checked). The test fold has 11 Corner / Kick Off shots, 3 of them goals. Refitting and scoring without Corner / Kick Off shots in either fold moves the Phase 3 log loss gap to StatsBomb from +0.0071 to +0.0080; the Brier gap stays +0.0023.
-- `distance_m` (-0.827) and `angle_rad` (+0.4703) are per standard deviation, so they are not on the same scale as the 0/1 columns.
+- One-hot columns keep every category, so read a category against the others in its group, not as an effect on its own. `shot_type_Open Play` and `shot_type_Free Kick` both changed a lot from the earlier fit, as did the intercept (-0.5969 to -1.1592), but the difference between the two shot types barely moved.
+- `shot_type_infrequent_sklearn` now holds only Kick Off shots (1 training shot, not a goal; 2 in the test fold, no goals). Its coefficient is about zero (-0.0002) and says nothing about kick-off shots.
+- `distance_m` (-0.8361) and `angle_rad` (+0.4682) are per standard deviation, so they are not on the same scale as the 0/1 columns.
+- `follows_dribble` fell from +0.3846 to +0.0644. Only 51 training shots carry it, and one removed corner goal was among those flagged before, so treat the value as weakly determined.
 - `technique_Lob`: non-penalty lobs score 25.6% against a mean StatsBomb xG of 14.5%, so the label may be partly applied with hindsight; this is a suspicion, not shown.
 
 ![Phase 3 reliability](figures/phase3_reliability.png)
@@ -158,6 +168,6 @@ Reliability (decile bins, test fold):
 - The Phase 3 curve stays within about 0.02 of the diagonal in every bin.
 - Its top bin is about 0.39 predicted vs 0.39 observed. Phase 2 reached only about 0.32 predicted, so Phase 3 separates high-xG chances much better, over a range close to StatsBomb's.
 
-Hand-written (not script output): the date, the gain and gap-change lines (differences of the table values), the choice of largest coefficients, the Corner / Kick Off membership and 25-shot count (from a one-off check of the training fold), the Corner counts and StatsBomb xG ceiling, the Corner / Kick Off test-fold counts, the gaps without those shots and the lob goal rate and mean xG (one-off checks), and the reliability commentary (read from the figure). The two tables, the test/train counts line and the coefficient line are pasted from `src.evaluate` / `src.train` output.
+Hand-written (not script output): the dates, the before-restatement scores and earlier gap, coefficient and intercept values (from the previous version of this entry), the gain, gap-change and removed-shot lines (differences of script values), the choice of largest coefficients, the Corner counts, goal rate, StatsBomb xG ceiling and test-fold goals, the Kick Off membership and counts, the `follows_dribble` training count and the removed corner goal, and the lob goal rate and mean xG (all one-off checks), and the reliability commentary (read from the figure). The two tables, the test/train counts line and the coefficient line are pasted from `src.evaluate` / `src.train` output.
 
 Data: StatsBomb open data (https://github.com/hudl/open-data).
