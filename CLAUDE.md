@@ -22,9 +22,9 @@ Shot-level expected goals (xG) model built on free StatsBomb open data, benchmar
 data/raw/          untouched StatsBomb JSON (gitignored)
 data/processed/    shots.parquet, one row per shot; split.parquet, train/test split (tracked)
 src/load.py        pull competitions, matches, events
-src/shots.py       extract shots.parquet + summary
-src/features.py    geometry, context, freeze-frame features
-src/train.py       fit models, save to models/
+src/shots.py       extract shots.parquet + summary, incl. assist type and pre-shot flags
+src/features.py    geometry (Phase 4 adds freeze-frame features)
+src/train.py       feature lists, categorical encoding, fit models, save to models/
 src/evaluate.py    metrics, calibration plots, benchmark vs StatsBomb xG
 tests/             pytest
 notebooks/         exploration and figures
