@@ -16,7 +16,8 @@ COLUMNS = [
     "minute", "second", "x", "y", "end_x", "end_y", "end_z", "outcome",
     "is_goal", "body_part", "technique", "shot_type", "play_pattern",
     "first_time", "under_pressure", "key_pass_id", "freeze_frame", "sb_xg",
-    "is_penalty", "is_shootout",
+    "is_penalty", "is_shootout", "one_on_one", "open_goal", "aerial_won",
+    "redirect", "follows_dribble", "assist_type",
 ]
 
 
@@ -25,7 +26,31 @@ def _name(d: dict, key: str):
     return v.get("name") if v else None
 
 
+def assist_type(key_pass_id: str | None, passes: dict[str, dict]) -> str:
+    """Classify the key pass. `passes` maps event id to its `pass` object.
+
+    Never reads `goal_assist`/`shot_assist`: they reveal the shot's outcome.
+    """
+    if not key_pass_id:
+        return "none"
+    p = passes.get(key_pass_id)
+    if p is None:
+        return "other"
+    if p.get("through_ball") or _name(p, "technique") == "Through Ball":
+        return "through_ball"
+    if p.get("cut_back"):
+        return "cutback"
+    if p.get("cross"):
+        return "cross"
+    return "other"
+
+
 def shots_from_events(events: list[dict], match: dict) -> list[dict]:
+    passes = {
+        ev["id"]: ev.get("pass", {})
+        for ev in events
+        if ev.get("type", {}).get("name") == "Pass"
+    }
     rows = []
     for ev in events:
         if ev.get("type", {}).get("name") != "Shot":
@@ -64,6 +89,12 @@ def shots_from_events(events: list[dict], match: dict) -> list[dict]:
             "sb_xg": shot.get("statsbomb_xg"),
             "is_penalty": shot_type == "Penalty",
             "is_shootout": ev["period"] == 5,
+            "one_on_one": bool(shot.get("one_on_one", False)),
+            "open_goal": bool(shot.get("open_goal", False)),
+            "aerial_won": bool(shot.get("aerial_won", False)),
+            "redirect": bool(shot.get("redirect", False)),
+            "follows_dribble": bool(shot.get("follows_dribble", False)),
+            "assist_type": assist_type(shot.get("key_pass_id"), passes),
         })
     return rows
 

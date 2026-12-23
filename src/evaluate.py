@@ -69,7 +69,7 @@ def reliability(y, p, n_bins: int = 10) -> pd.DataFrame:
     ).reset_index()
 
 
-FIG_PATH = Path("reports/figures/phase2_reliability.png")
+FIG_PATH = Path("reports/figures/phase3_reliability.png")
 _COLS = [("log_loss", 4), ("brier", 4), ("auc", 3), ("mean_pred", 3), ("goal_rate", 3)]
 
 
@@ -84,6 +84,17 @@ def results_table(rows: dict[str, dict]) -> str:
     return "\n".join([head, sep, *body])
 
 
+def gap_table(scores: dict[str, dict], benchmark: str = "StatsBomb xG") -> str:
+    """Markdown log loss and Brier gaps (model minus benchmark), benchmark row left out."""
+    ref = scores[benchmark]
+    body = [
+        f"| {name} | {m['log_loss'] - ref['log_loss']:+.4f} | {m['brier'] - ref['brier']:+.4f} |"
+        for name, m in scores.items()
+        if name != benchmark
+    ]
+    return "\n".join(["| model | log_loss_gap | brier_gap |", "|---|---|---|", *body])
+
+
 def main() -> None:
     import joblib
     import matplotlib
@@ -96,33 +107,35 @@ def main() -> None:
     frame = train.model_frame(train.load_shots())
     tr = frame[frame["fold"] == "train"]
     te = frame[frame["fold"] == "test"]
-    model = joblib.load(train.MODEL_DIR / "phase2_logreg.joblib")
 
     y = te["is_goal"].astype(int).to_numpy()
     preds = {
         "constant (train goal rate)": np.full(len(te), tr["is_goal"].astype(int).mean()),
-        "phase2 logreg": model.predict_proba(te[train.BASELINE_FEATURES])[:, 1],
-        "StatsBomb xG": te["sb_xg"].to_numpy(dtype=float),
     }
+    for name, (features, _) in train.MODELS.items():
+        model = joblib.load(train.MODEL_DIR / f"{name}.joblib")
+        preds[name.replace("_", " ")] = model.predict_proba(te[features])[:, 1]
+    preds["StatsBomb xG"] = te["sb_xg"].to_numpy(dtype=float)
     rows = {name: score(y, p) for name, p in preds.items()}
     print(results_table(rows))
+    print()
+    print(gap_table(rows))
+    print()
     print(f"test shots={len(te)} test matches={te['match_id'].nunique()} "
           f"train shots={len(tr)} train matches={tr['match_id'].nunique()}")
 
     fig, ax = plt.subplots(figsize=(6, 6))
     ax.plot([0, 1], [0, 1], "--", color="grey", label="perfect calibration")
-    for name, marker in [("phase2 logreg", "o"), ("StatsBomb xG", "s")]:
+    for name, marker in [("phase2 logreg", "o"), ("phase3 logreg", "D"), ("StatsBomb xG", "s")]:
         r = reliability(y, preds[name])
         ax.plot(r["mean_pred"], r["obs_rate"], marker=marker, label=name)
-    ax.plot([rows["constant (train goal rate)"]["mean_pred"]], [rows["constant (train goal rate)"]["goal_rate"]],
-            "^", color="black", label="constant (train goal rate)")
     plotted = [v for line in ax.get_lines()[1:] for v in (*line.get_xdata(), *line.get_ydata())]
     lim = min(1.0, float(max(plotted)) + 0.03)  # [1:] skips the 0-1 diagonal
     ax.set_xlim(0, lim)
     ax.set_ylim(0, lim)
     ax.set_xlabel("Predicted xG")
     ax.set_ylabel("Observed goal rate")
-    ax.set_title("Phase 2 reliability (test fold, non-penalty shots)")
+    ax.set_title("Phase 3 reliability (test fold, non-penalty shots)")
     ax.legend(loc="upper left")
     fig.text(0.01, 0.01, "Data: StatsBomb open data", fontsize=8, color="grey")
     FIG_PATH.parent.mkdir(parents=True, exist_ok=True)

@@ -1,8 +1,11 @@
 import json
 
 import pandas as pd
+import pytest
 
-from src.shots import build_shots_table, sanity_checks, shots_from_events, summarize, to_markdown
+from src.shots import (
+    assist_type, build_shots_table, sanity_checks, shots_from_events, summarize, to_markdown,
+)
 
 MATCH = {
     "match_id": 1,
@@ -47,7 +50,11 @@ EXPECTED_KEYS = {
     "is_goal", "body_part", "technique", "shot_type", "play_pattern",
     "first_time", "under_pressure", "key_pass_id", "freeze_frame", "sb_xg",
     "is_penalty", "is_shootout",
+    "one_on_one", "open_goal", "aerial_won", "redirect", "follows_dribble",
+    "assist_type",
 }
+
+FLAGS = ["one_on_one", "open_goal", "aerial_won", "redirect", "follows_dribble"]
 
 
 def test_only_shots_kept():
@@ -193,3 +200,43 @@ def test_to_markdown_fixed_precision():
     assert all_row.startswith("| ALL | 5 | 2 | 0.400 | 1 | 1 | 1 | 20.0 |")
     t.loc["A", "goal_rate"] = 0.5
     assert "| 0.500 |" in to_markdown(t)
+
+
+@pytest.mark.parametrize("key_pass_id, pass_, expected", [
+    (None, {"cross": True}, "none"),
+    ("missing", {"cross": True}, "other"),
+    ("kp1", {"through_ball": True}, "through_ball"),
+    ("kp1", {"technique": {"name": "Through Ball"}}, "through_ball"),
+    ("kp1", {"cut_back": True}, "cutback"),
+    ("kp1", {"cross": True}, "cross"),
+    ("kp1", {"technique": {"name": "Inswinging"}}, "other"),
+    ("kp1", {"cross": True, "cut_back": True}, "cutback"),
+    ("kp1", {"cross": True, "through_ball": True}, "through_ball"),
+])
+def test_assist_type_precedence(key_pass_id, pass_, expected):
+    assert assist_type(key_pass_id, {"kp1": pass_}) == expected
+
+
+def test_assist_type_missing_pass():
+    assert assist_type("unknown", {}) == "other"
+    assert assist_type(None, {}) == "none"
+
+
+@pytest.mark.parametrize("base", [{}, {"cross": True}, {"cut_back": True}, {"through_ball": True}])
+def test_assist_type_ignores_outcome_flags(base):
+    scored = assist_type("kp1", {"kp1": {**base, "goal_assist": True}})
+    missed = assist_type("kp1", {"kp1": {**base, "shot_assist": True}})
+    assert scored == missed
+
+
+@pytest.mark.parametrize("flag", FLAGS)
+def test_shot_flags(flag):
+    ev = shot_event()
+    ev["shot"][flag] = True
+    row = shots_from_events([ev], MATCH)[0]
+    assert {f: row[f] for f in FLAGS} == {f: f == flag for f in FLAGS}
+
+
+def test_assist_joined_from_events():
+    key_pass = {"id": "kp1", "type": {"name": "Pass"}, "pass": {"cross": True}}
+    assert shots_from_events([key_pass, shot_event()], MATCH)[0]["assist_type"] == "cross"

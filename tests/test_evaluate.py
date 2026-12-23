@@ -72,3 +72,19 @@ def test_results_table_format():
     assert lines[0].split("|")[1].strip() == "model"
     assert "| a | 0.1235 | 0.0346 | 0.712 | 0.103 | 0.100 |" == lines[2]
     assert lines[3].startswith("| b |")
+
+
+def test_gap_table():
+    from src.evaluate import gap_table
+
+    scores = {
+        "worse": {"log_loss": 0.30, "brier": 0.09},
+        "better": {"log_loss": 0.25, "brier": 0.07},
+        "StatsBomb xG": {"log_loss": 0.26337, "brier": 0.075},
+    }
+    assert gap_table(scores).splitlines() == [
+        "| model | log_loss_gap | brier_gap |",
+        "|---|---|---|",
+        "| worse | +0.0366 | +0.0150 |",
+        "| better | -0.0134 | -0.0050 |",
+    ]
