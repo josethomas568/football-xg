@@ -105,7 +105,7 @@ Shots with `shot_type` Corner are excluded from every model and from the StatsBo
 
 ### Features
 
-Only what is known when the ball is struck.
+Intended to be only what is known when the ball is struck; the lob label is a possible exception (see the coefficient notes).
 
 - Geometry: `distance_m`, `angle_rad`.
 - Categorical: `body_part`, `technique`, `shot_type`, `play_pattern`, `assist_type` (through ball, cutback, cross, other, none; taken from the key pass).
@@ -159,7 +159,7 @@ Largest by size:
 - One-hot columns keep every category, so read a category against the others in its group, not as an effect on its own. `shot_type_Open Play` and `shot_type_Free Kick` both changed a lot from the earlier fit, as did the intercept (-0.5969 to -1.1592), but the difference between the two shot types barely moved.
 - `shot_type_infrequent_sklearn` now holds only Kick Off shots (1 training shot, not a goal; 2 in the test fold, no goals). Its coefficient is about zero (-0.0002) and says nothing about kick-off shots.
 - `distance_m` (-0.8361) and `angle_rad` (+0.4682) are per standard deviation, so they are not on the same scale as the 0/1 columns.
-- `follows_dribble` fell from +0.3846 to +0.0644. Only 51 training shots carry it, and one removed corner goal was among those flagged before, so treat the value as weakly determined.
+- `follows_dribble` fell from +0.3846 to +0.0644. Only 51 training shots carry it, and removing the corners shifts it this much, so treat the value as weakly determined.
 - `technique_Lob`: non-penalty lobs score 25.6% against a mean StatsBomb xG of 14.5%, so the label may be partly applied with hindsight; this is a suspicion, not shown.
 
 ![Phase 3 reliability](figures/phase3_reliability.png)
@@ -168,6 +168,6 @@ Reliability (decile bins, test fold):
 - The Phase 3 curve stays within about 0.02 of the diagonal in every bin.
 - Its top bin is about 0.39 predicted vs 0.39 observed. Phase 2 reached only about 0.32 predicted, so Phase 3 separates high-xG chances much better, over a range close to StatsBomb's.
 
-Hand-written (not script output): the dates, the before-restatement scores and earlier gap, coefficient and intercept values (from the previous version of this entry), the gain, gap-change and removed-shot lines (differences of script values), the choice of largest coefficients, the Corner counts, goal rate, StatsBomb xG ceiling and test-fold goals, the Kick Off membership and counts, the `follows_dribble` training count and the removed corner goal, and the lob goal rate and mean xG (all one-off checks), and the reliability commentary (read from the figure). The two tables, the test/train counts line and the coefficient line are pasted from `src.evaluate` / `src.train` output.
+Hand-written (not script output): the dates, the before-restatement scores and earlier gap, coefficient and intercept values (from the previous version of this entry), the gain, gap-change and removed-shot lines (differences of script values), the choice of largest coefficients, the Corner counts, goal rate, StatsBomb xG ceiling and test-fold goals, the Kick Off membership and counts, the `follows_dribble` training count, and the lob goal rate and mean xG (all one-off checks), and the reliability commentary (read from the figure). The two tables, the test/train counts line and the coefficient line are pasted from `src.evaluate` / `src.train` output.
 
 Data: StatsBomb open data (https://github.com/hudl/open-data).
